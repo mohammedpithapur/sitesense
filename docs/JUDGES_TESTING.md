@@ -21,4 +21,4 @@ You don't need any hardware or data. Everything below uses a synthetic plant.
    - "Write this month's operations report in the OPS space" (needs a Confluence space with key OPS; it creates a page).
 7. The same tools are also exposed through SiteSense's Atlassian MCP server module.
 
-The demo button only works on a site with no real SiteSense sensors, so it never mixes fake readings into real data. Running it twice doesn't create duplicate issues.
+The demo button only works on a site with no real SiteSense sensors, so it never mixes fake readings into real data. The demo readings go stale 30 minutes after loading, as real ones would, and every sensor then becomes a sensor fault. Press **Reload demo plant** to get fresh readings; it reuses the issues that are still open.

@@ -164,3 +164,29 @@ test('loadDemo refuses to mix demo data into a site with real sensors', async ()
   await assert.rejects(svc.loadDemo(deps), /already has 1 real sensor/);
   assert.equal((await deps.store.getSensors()).length, 1);
 });
+
+for (const gapHours of [0.7, 5, 30]) {
+  test(`loadDemo reloads a demo that went stale ${gapHours} h ago without duplicate issues`, async () => {
+    const deps = makeDeps(T0);
+    const first = await svc.loadDemo(deps);
+    const summary = (b) => b.map((r) => [r.id, r.state, r.issueKey, r.drift?.issueKey ?? null]);
+    const before = summary(await svc.statusBoard(deps));
+
+    deps.clock.now = T0 + gapHours * 60 * MIN;
+    await svc.evaluateAll(deps); // the scheduled check runs on stale data
+    assert.ok((await svc.statusBoard(deps)).every((r) => r.state === 'sensor_fault' || r.state === 'unknown'));
+
+    const again = await svc.loadDemo(deps);
+    assert.deepEqual(again.issues, []);
+    assert.equal(again.stored, first.stored);
+    assert.deepEqual(summary(await svc.statusBoard(deps)), before);
+  });
+}
+
+test('loadDemo keeps readings when only some demo sensor ids exist', async () => {
+  const deps = makeDeps(T0);
+  const ts = T0 - 7 * MIN;
+  await svc.ingest({ sensors: [{ id: 'DG-02', name: 'Tank', site: 'Plant' }], readings: [{ sensorId: 'DG-02', ts, value: 41 }] }, deps);
+  await svc.loadDemo(deps);
+  assert.ok((await deps.store.getReadings('DG-02', ts, ts)).some((r) => r.value === 41));
+});

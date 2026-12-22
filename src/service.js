@@ -4,7 +4,7 @@ import { evaluateSensor, jiraDecision, priorityFor, STATE, fmtHours } from './co
 import { sensorStats, renderReportStorage } from './core/report.js';
 import { fmt, QUALITY } from './core/quality.js';
 import { evaluateBalance, balanceJiraDecision, balanceMembers, balanceOptions, buildGrid, balanceSeries, BALANCE_STATUS } from './core/balance.js';
-import { SENSORS as DEMO_SENSORS, BALANCES as DEMO_BALANCES, generate as demoReadings } from './demo/scenario.js';
+import { SENSORS as DEMO_SENSORS, BALANCES as DEMO_BALANCES, BALANCE_HISTORY_DAYS, generate as demoReadings } from './demo/scenario.js';
 
 const HOUR = 3600000;
 const ID_RE = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -346,6 +346,8 @@ export function monthRange(month, now) {
  * Load the synthetic demo plant (10 sensors and one mass-balance group) and evaluate it, so judges and
  * new users can see SiteSense working without sending any data. Refuses if the site already
  * has sensors that aren't part of the demo, so it never mixes fake readings into real ones.
+ * If the whole demo plant is already there, this reloads it: old demo readings are cleared so the two
+ * runs don't mix, and sensor states stay, so open issues are reused.
  */
 export async function loadDemo(deps) {
   const demoIds = new Set(DEMO_SENSORS.map((s) => s.id));
@@ -354,7 +356,12 @@ export async function loadDemo(deps) {
   if (real.length) {
     throw new InputError(`SiteSense already has ${real.length} real sensor(s), so the demo plant was not loaded.`);
   }
-  const readings = demoReadings(deps.now(), 288);
+  const now = deps.now();
+  if (existing.length === demoIds.size) {
+    const from = now - BALANCE_HISTORY_DAYS * 24 * HOUR;
+    await Promise.all(existing.map((s) => deps.store.clearReadings(s.id, from, now)));
+  }
+  const readings = demoReadings(now, 288);
   const result = await ingest({ sensors: DEMO_SENSORS, balances: DEMO_BALANCES, readings: readings.slice(0, 5000) }, deps);
   const evals = await evaluateAll(deps);
   return {

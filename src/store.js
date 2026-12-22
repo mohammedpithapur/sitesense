@@ -50,6 +50,12 @@ export function createStore(kv) {
       }
       return out;
     },
+    /** Delete whole days of readings, from the day of fromTs to the day of toTs. */
+    async clearReadings(sensorId, fromTs, toTs) {
+      const keys = [];
+      for (let t = startOfDay(fromTs); t <= toTs; t += 86400000) keys.push(`r:${sensorId}:${dayKey(t)}`);
+      await Promise.all(keys.map((k) => kv.delete(k)));
+    },
     async getState(sensorId) {
       return (await kv.get(`s:${sensorId}`)) ?? null;
     },

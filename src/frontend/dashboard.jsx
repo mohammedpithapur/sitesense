@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, { Stack, Inline, Text, Heading, Lozenge, DynamicTable, Button, Textfield, Label, SectionMessage, Spinner, Box, xcss } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { SENSORS as DEMO_SENSORS } from '../demo/scenario.js';
 
 const APPEARANCE = { critical: 'removed', warning: 'moved', sensor_fault: 'new', normal: 'success', unknown: 'default' };
 const LABEL = { critical: 'Critical', warning: 'Warning', sensor_fault: 'Sensor fault', normal: 'Normal', unknown: 'No data' };
@@ -36,16 +37,18 @@ function Dashboard() {
   const [loading, setLoading] = useState(false);
   const loadDemo = async () => {
     setLoading(true); setMsg(null);
-    const r = await invoke('loadDemo');
+    let r;
+    try { r = await invoke('loadDemo'); } catch (e) { r = { ok: false, error: String(e?.message ?? e) }; }
     setLoading(false);
     if (r?.ok) {
       const drift = r.driftSuspects?.length ? ` Mass balance suspects calibration drift on ${r.driftSuspects.join(', ')}.` : '';
-      setMsg({ type: 'success', text: `Demo plant loaded: ${r.stored} readings from ${r.sensors} sensors. ${r.issues.length} Jira issue(s) opened: ${r.issues.join(', ') || 'none'}.${drift}` });
+      setMsg({ type: 'success', text: `Demo plant loaded: ${r.stored} readings from ${r.sensors} sensors. ${r.issues.length} new Jira issue(s) opened${r.issues.length ? `: ${r.issues.join(', ')}` : ''}.${drift}` });
       load();
     } else setMsg({ type: 'error', text: r?.error ?? 'Something went wrong.' });
   };
 
   if (!board) return <Spinner />;
+  const isDemo = board.length === DEMO_SENSORS.length && DEMO_SENSORS.every((s) => board.some((r) => r.id === s.id));
   const count = (s) => board.filter((r) => r.state === s).length;
   const head = { cells: ['Status', 'Sensor', 'Site', 'Value', 'Forecast', 'Mass balance', 'Jira'].map((c) => ({ key: c, content: c })) };
   const rows = board.map((r) => ({
@@ -101,6 +104,9 @@ function Dashboard() {
         <Button onClick={load}>Refresh</Button>
         {board.length === 0 && (
           <Button appearance="primary" onClick={loadDemo} isDisabled={loading}>{loading ? 'Loading demo plant…' : 'Load demo plant'}</Button>
+        )}
+        {isDemo && (
+          <Button onClick={loadDemo} isDisabled={loading}>{loading ? 'Reloading demo plant…' : 'Reload demo plant'}</Button>
         )}
       </Inline>
       <Heading size="small">Settings</Heading>
