@@ -219,4 +219,10 @@ permissions:
 app:
   runtime:
     name: nodejs22.x
+  # One install shared by Jira and Confluence, so the Rovo agent and both apps see the same data.
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   id: ari:cloud:ecosystem::app/265b4568-392a-4b4c-b18b-30195ee1df5f
