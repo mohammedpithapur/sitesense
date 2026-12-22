@@ -42,10 +42,25 @@ const pct1 = (x) => (x === null || x === undefined ? '—' : `${(x * 100).toFixe
  */
 export function renderReportStorage(r) {
   const rows = r.stats.map((s) => `<tr><td>${esc(s.site)}</td><td>${esc(s.name)}</td><td>${fmt(s.avg)} ${esc(s.unit)}</td><td>${fmt(s.min)} – ${fmt(s.max)}</td><td>${s.warnHours.toFixed(1)} h</td><td>${s.critHours.toFixed(1)} h</td><td>${pct(s.coverage)}</td><td>${pct(s.qualityScore)}</td></tr>`).join('');
-  const weak = r.stats.filter((s) => s.qualityScore < 0.95 || (s.coverage !== null && s.coverage < 0.9));
+  const faultKeys = new Map();
+  for (const a of r.alerts) {
+    if (a.type !== 'Sensor fault' || !a.sensor) continue;
+    const id = String(a.sensor).toLowerCase();
+    faultKeys.set(id, [...(faultKeys.get(id) ?? []), a.key]);
+  }
+  const faultsFor = (s) => faultKeys.get(String(s.sensorId ?? '').toLowerCase()) ?? [];
+  const weak = r.stats.filter((s) => s.qualityScore < 0.95 || (s.coverage !== null && s.coverage < 0.9) || faultsFor(s).length);
+  const why = (s) => {
+    const parts = [];
+    if (s.qualityScore < 0.95) parts.push(`only ${pct(s.qualityScore)} of readings were clean`);
+    if (s.coverage !== null && s.coverage < 0.9) parts.push(`readings cover ${pct(s.coverage)} of the time it was monitored`);
+    const keys = faultsFor(s);
+    if (keys.length) parts.push(`a sensor fault was raised (${keys.map(esc).join(', ')})`);
+    return parts.join('; ');
+  };
   const dq = weak.length
-    ? `<ul>${weak.map((s) => `<li><strong>${esc(s.name)}</strong> (${esc(s.site)}): quality ${pct(s.qualityScore)}, coverage ${pct(s.coverage)}. Figures for this sensor should be read with care.</li>`).join('')}</ul>`
-    : '<p>All sensors met the data-quality bar (95% clean readings, 90% coverage).</p>';
+    ? `<ul>${weak.map((s) => `<li><strong>${esc(s.name)}</strong> (${esc(s.site)}): ${why(s)}. Figures for this sensor should be read with care.</li>`).join('')}</ul>`
+    : '<p>All sensors met the data-quality bar (95% clean readings, 90% coverage, no sensor faults).</p>';
   const al = r.alerts.length
     ? `<table><tbody><tr><th>Issue</th><th>Sensor</th><th>Type</th><th>Status</th></tr>${r.alerts.map((a) => `<tr><td>${esc(a.key)}</td><td>${esc(a.sensor)}</td><td>${esc(a.type)}</td><td>${esc(a.status)}</td></tr>`).join('')}</tbody></table>`
     : '<p>No alerts were raised in this period.</p>';

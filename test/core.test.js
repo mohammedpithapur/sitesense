@@ -120,3 +120,17 @@ test('report stats and rendering escape HTML', () => {
   assert.match(html, /A &lt;b&gt; &amp; co/);
   assert.match(html, /No alerts were raised/);
 });
+
+test('report data-quality section flags only sensors with real problems', () => {
+  const good = { sensorId: 'DG-01', name: 'Digester 1 level', site: 'North', unit: '%', min: 1, max: 2, avg: 1.5, warnHours: 0, critHours: 0, qualityScore: 1, coverage: 0.99 };
+  const stuck = { ...good, sensorId: 'BUF-01', name: 'Buffer tank level' };
+  const gappy = { ...good, sensorId: 'GAS-01', name: 'Biogas flow', coverage: 0.5 };
+  const html = renderReportStorage({ title: 'T', periodLabel: 'Dec 2026', client: 'X', stats: [good, stuck, gappy],
+    alerts: [{ key: 'OPS-2', sensor: 'buf-01', type: 'Sensor fault', status: 'To Do' }] });
+  const dq = html.split('Data quality')[1].split('<h2>')[0];
+  assert.doesNotMatch(dq, /Digester 1 level/);
+  assert.match(dq, /Buffer tank level.*a sensor fault was raised \(OPS-2\)/);
+  assert.match(dq, /Biogas flow.*readings cover 50% of the time it was monitored/);
+  const clean = renderReportStorage({ title: 'T', periodLabel: 'Dec 2026', client: 'X', stats: [good], alerts: [] });
+  assert.match(clean, /All sensors met the data-quality bar/);
+});

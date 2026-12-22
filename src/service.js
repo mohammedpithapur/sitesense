@@ -313,7 +313,11 @@ export async function monthlyReport(deps, { month, client = 'All sites', spaceKe
   const stats = [];
   for (const s of sensors) {
     const rs = await deps.store.getReadings(s.id, from, to);
-    stats.push(sensorStats(s, rs, 5, Math.min(to, deps.now()) - from));
+    // Coverage counts from when the sensor started reporting in this period, so a sensor
+    // added mid-month (or a freshly loaded demo plant) isn't flagged for the days before it existed.
+    const end = Math.min(to, deps.now());
+    const start = rs.length ? Math.max(from, rs[0].ts) : from;
+    stats.push(sensorStats(s, rs, 5, Math.max(end - start, 5 * 60000)));
   }
   const alerts = deps.jira?.searchAlerts ? await deps.jira.searchAlerts(from, to) : [];
   const balances = await balanceMonthStats(deps, sensors, from, Math.min(to, deps.now()));
