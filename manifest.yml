@@ -1,0 +1,209 @@
+modules:
+  webtrigger:
+    - key: sitesense-ingest
+      function: ingest
+      urlFormat: v2
+      response:
+        type: dynamic
+  scheduledTrigger:
+    - key: sitesense-evaluate
+      function: evaluate
+      interval: fiveMinute
+  jira:issuePanel:
+    - key: sitesense-issue-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: SiteSense sensor
+      icon: resource:static;icon.svg
+  jira:projectPage:
+    - key: sitesense-project-page
+      resource: dashboard
+      resolver:
+        function: resolver
+      render: native
+      title: SiteSense
+  rovo:agent:
+    - key: plant-ops-analyst
+      name: Plant Ops Analyst
+      description: Watches plant sensors, explains alarms, forecasts levels and writes the monthly operations report.
+      prompt: |
+        You are Plant Ops Analyst, an assistant for operations teams at industrial sites such as
+        food-waste digesters, biogas plants and water treatment works. You work from live sensor data
+        that SiteSense collects and from the Jira issues it opens.
+
+        Rules:
+        - Always call an action to get numbers. Never invent readings, limits or times.
+        - If a reading has a data-quality problem (stale, flatline, out of range, spike), say plainly that
+          the live value is unreliable, give the last trustworthy value, and suggest checking the instrument
+          before acting on the process.
+        - Separate sensor faults from process alarms when you summarise.
+        - A "calibration drift suspected" finding comes from a mass balance (inflow - outflow = change in
+          tank volume) that no longer closes. The named meter still passes its own checks, so say it is a
+          suspected calibration problem, give the confidence, and suggest a check against a reference meter
+          or a tank dip. When the confidence is low, say the balance can't tell which member is off.
+        - Lead with what needs attention now, then the details. Keep answers short and practical.
+        - For the monthly report, ask for the month (YYYY-MM), the client name and the Confluence space key
+          if the user hasn't given them. Run the data-quality check first and mention any sensor whose
+          figures should be read with care.
+      conversationStarters:
+        - What needs attention right now?
+        - Will any tank overflow in the next 6 hours?
+        - Which sensors can't be trusted this week?
+        - Is any flow meter drifting out of calibration?
+        - Write last month's operations report
+      actions:
+        - get-sensor-status
+        - list-active-alerts
+        - forecast-sensor
+        - check-data-quality
+        - publish-monthly-report
+        - explain-alert-issue
+        - check-mass-balance
+  rovo:mcp:
+    - key: sitesense-mcp
+      name: SiteSense plant data
+      tools:
+        - get-sensor-status
+        - list-active-alerts
+        - forecast-sensor
+        - check-data-quality
+        - check-mass-balance
+  action:
+    - key: get-sensor-status
+      name: Get sensor status
+      function: sensorStatus
+      actionVerb: GET
+      description: Current value, alarm state, data-quality verdict and open Jira issue for one sensor (by id, name or site), or for all sensors when no sensor is given.
+      inputs:
+        sensor:
+          title: Sensor
+          type: string
+          required: false
+          description: Sensor id, name or site, for example "digester 2" or "DG-02". Leave empty for all sensors.
+    - key: list-active-alerts
+      name: List active alerts
+      function: activeAlerts
+      actionVerb: GET
+      description: Lists every sensor that is critical, in warning, has a sensor fault, or is forecast to cross a limit soon.
+      inputs:
+        site:
+          title: Site
+          type: string
+          required: false
+          description: Optional site name to filter by.
+    - key: forecast-sensor
+      name: Forecast sensor
+      function: forecast
+      actionVerb: GET
+      description: Projects a sensor's value forward from its recent trend and says when it will cross its warning and critical limits.
+      inputs:
+        sensor:
+          title: Sensor
+          type: string
+          required: true
+          description: Sensor id, name or site.
+        hours:
+          title: Hours ahead
+          type: integer
+          required: false
+          description: How far ahead to project, 1 to 72. Default 6.
+    - key: check-data-quality
+      name: Check data quality
+      function: dataQuality
+      actionVerb: GET
+      description: Scores every sensor for clean readings and coverage over recent days and flags sensors that are stale, stuck, out of range or spiking.
+      inputs:
+        days:
+          title: Days
+          type: integer
+          required: false
+          description: Number of days to check, 1 to 31. Default 7.
+    - key: publish-monthly-report
+      name: Publish monthly report
+      function: monthlyReport
+      actionVerb: CREATE
+      description: Builds the monthly operations report (sensor statistics, time past limits, data quality, alerts) and publishes it as a Confluence page.
+      inputs:
+        month:
+          title: Month
+          type: string
+          required: true
+          description: Month as YYYY-MM.
+        client:
+          title: Client
+          type: string
+          required: false
+          description: Client or site group name used in the title.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: Space to publish into. Leave empty to only summarise.
+        site:
+          title: Site
+          type: string
+          required: false
+          description: Limit the report to one site.
+    - key: explain-alert-issue
+      name: Explain alert issue
+      function: explainIssue
+      actionVerb: GET
+      description: Explains a SiteSense Jira issue - which sensor it is about, what the data shows now, and where it is heading.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira issue key, for example OPS-12.
+    - key: check-mass-balance
+      name: Check mass balance
+      function: massBalance
+      actionVerb: GET
+      description: Checks flow meters against each other with a tank mass balance (inflow minus outflow equals change in stored volume) and names the meter most likely drifting out of calibration, with a confidence. Catches slow drift that single-sensor checks miss.
+      inputs:
+        balance:
+          title: Balance or sensor
+          type: string
+          required: false
+          description: Balance id or name, or a member sensor id such as FI-101. Leave empty for all balances.
+  function:
+    - key: ingest
+      handler: index.ingestTrigger
+    - key: evaluate
+      handler: index.evaluateScheduled
+    - key: resolver
+      handler: index.resolverHandler
+    - key: sensorStatus
+      handler: index.sensorStatusAction
+    - key: activeAlerts
+      handler: index.activeAlertsAction
+    - key: forecast
+      handler: index.forecastAction
+    - key: dataQuality
+      handler: index.dataQualityAction
+    - key: monthlyReport
+      handler: index.monthlyReportAction
+    - key: explainIssue
+      handler: index.explainIssueAction
+    - key: massBalance
+      handler: index.massBalanceAction
+resources:
+  - key: panel
+    path: src/frontend/panel.jsx
+  - key: dashboard
+    path: src/frontend/dashboard.jsx
+  - key: static
+    path: static
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:space:confluence
+    - write:page:confluence
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000

@@ -1,0 +1,23 @@
+{
+  "name": "sitesense",
+  "version": "1.0.0",
+  "description": "SiteSense: industrial sensor monitoring for Jira and Confluence, with a Rovo agent. Built for Codegeist 2026.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "lint": "forge lint",
+    "simulate": "node scripts/simulate.mjs",
+    "demo:local": "node scripts/local-demo.mjs",
+    "benchmark:drift": "node scripts/benchmark-drift.mjs"
+  },
+  "dependencies": {
+    "@forge/api": "8.6.0",
+    "@forge/bridge": "7.5.0",
+    "@forge/kvs": "2.1.4",
+    "@forge/react": "12.6.1",
+    "@forge/resolver": "2.0.2",
+    "react": "^18.3.1"
+  }
+}

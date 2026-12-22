@@ -1,0 +1,64 @@
+{ sensors: 10, balances: 1, stored: 4599, rejected: 0 }
+
+== Evaluation ==
+DG-01    normal        none            OK: Digester 1 level (North plant) is at 65.2 %. Trending toward the warning limit (80.0 %) in about 13.4 h.
+DG-02    critical      create          CRITICAL: Digester 2 level (North plant) is at 92.9 %, past the critical limit.
+DG-02-T  normal        none            OK: Digester 2 temperature (North plant) is at 37.9 °C.
+BUF-01   sensor_fault  create          SENSOR FAULT: Buffer tank level (North plant) — Last 12 readings are all exactly 71.4; the sensor may be stuck. Treat the live value as unreliable. Last trustworthy value: 71.4 %.
+PH-01    normal        none            OK: Digester 1 pH (North plant) is at 7.2 pH.
+GAS-01   sensor_fault  create          SENSOR FAULT: Biogas flow (South plant) — Last reading is 45 min old (limit 30 min). Treat the live value as unreliable. Last trustworthy value: 184 m³/h.
+LV-S1    sensor_fault  create          SENSOR FAULT: Feed tank level (South plant) — Value 180 is outside the instrument range 0–100. Treat the live value as unreliable. Last trustworthy value: 53.8 %.
+FI-101   normal        none            OK: Hydrolysis inlet flow (South plant) is at 111 m³/h.
+FI-102   normal        none            OK: Hydrolysis outlet flow (South plant) is at 99.9 m³/h.
+LT-101   normal        none            OK: Hydrolysis tank level (South plant) is at 62.2 %.
+HT-BAL   drift         create          CALIBRATION DRIFT SUSPECTED: mass balance Hydrolysis tank balance (South plant) has been out by +4.4% (tolerance ±2.0%) for 37 h. Most likely cause: Hydrolysis inlet flow (FI-101), reading about +4.5% against what the other members imply (confidence high, 100%). Each meter still passes its own checks; verify against a reference meter or a tank dip before trusting its totals.
+
+== Jira issues opened ==
+OPS-1 [Highest] [CRITICAL] Digester 2 level at North plant (92.9 %)  labels=sitesense,sitesense-critical,sensor-DG-02
+OPS-2 [Medium] [Sensor fault] Buffer tank level at North plant  labels=sitesense,sitesense-sensor-fault,sensor-BUF-01
+OPS-3 [Medium] [Sensor fault] Biogas flow at South plant  labels=sitesense,sitesense-sensor-fault,sensor-GAS-01
+OPS-4 [Medium] [Sensor fault] Feed tank level at South plant  labels=sitesense,sitesense-sensor-fault,sensor-LV-S1
+OPS-5 [Medium] [Calibration drift suspected] Hydrolysis inlet flow at South plant (Hydrolysis tank balance)  labels=sitesense,sitesense-calibration-drift,balance-HT-BAL,sensor-FI-101
+
+== Rovo: "What needs attention right now?" -> list-active-alerts ==
+- CRITICAL: Digester 2 level (North plant) is at 92.9 %, past the critical limit. (Jira OPS-1)
+- SENSOR FAULT: Buffer tank level (North plant) — Last 12 readings are all exactly 71.4; the sensor may be stuck. Treat the live value as unreliable. Last trustworthy value: 71.4 %. (Jira OPS-2)
+- SENSOR FAULT: Biogas flow (South plant) — Last reading is 45 min old (limit 30 min). Treat the live value as unreliable. Last trustworthy value: 184 m³/h. (Jira OPS-3)
+- SENSOR FAULT: Feed tank level (South plant) — Value 180 is outside the instrument range 0–100. Treat the live value as unreliable. Last trustworthy value: 53.8 %. (Jira OPS-4)
+- CALIBRATION DRIFT SUSPECTED: mass balance Hydrolysis tank balance (South plant) has been out by +4.4% (tolerance ±2.0%) for 37 h. Most likely cause: Hydrolysis inlet flow (FI-101), reading about +4.5% against what the other members imply (confidence high, 100%). Each meter still passes its own checks; verify against a reference meter or a tank dip before trusting its totals. (Jira OPS-5)
+
+== Rovo: "Will digester 2 overflow?" -> forecast-sensor ==
+Digester 2 level (North plant) is at 92.9 %, changing +3.2 %/h over the last 3 hours (fit R² 1.00).
+If the trend holds, it will be about 100 % in 4 h (the end of the instrument range, so it would be full or empty before then).
+
+== Rovo: "Which sensors can't be trusted?" -> check-data-quality ==
+Data quality over the last 1 days (expected one reading every 5 min):
+- GAS-01 Biogas flow (South plant): 100% clean readings, 97% coverage, now stale — Last reading is 45 min old (limit 30 min).
+- LV-S1 Feed tank level (South plant): 100% clean readings, 100% coverage, now out_of_range — Value 180 is outside the instrument range 0–100.
+- BUF-01 Buffer tank level (North plant): 100% clean readings, 100% coverage, now flatline — Last 12 readings are all exactly 71.4; the sensor may be stuck.
+- FI-101 Hydrolysis inlet flow (South plant): 97% clean readings, 100% coverage, now ok
+- DG-01 Digester 1 level (North plant): 100% clean readings, 100% coverage, now ok
+- DG-02 Digester 2 level (North plant): 100% clean readings, 100% coverage, now ok
+- DG-02-T Digester 2 temperature (North plant): 100% clean readings, 100% coverage, now ok
+- PH-01 Digester 1 pH (North plant): 100% clean readings, 100% coverage, now ok
+- FI-102 Hydrolysis outlet flow (South plant): 100% clean readings, 100% coverage, now ok
+- LT-101 Hydrolysis tank level (South plant): 100% clean readings, 100% coverage, now ok
+Mass-balance checks (catch slow calibration drift that the checks above cannot see):
+- CALIBRATION DRIFT SUSPECTED: mass balance Hydrolysis tank balance (South plant) has been out by +4.4% (tolerance ±2.0%) for 37 h. Most likely cause: Hydrolysis inlet flow (FI-101), reading about +4.5% against what the other members imply (confidence high, 100%). Each meter still passes its own checks; verify against a reference meter or a tank dip before trusting its totals.
+4 sensor(s) need attention (check the instrument, its calibration or the gateway) before their numbers go into a client report.
+
+== Rovo: "Is the hydrolysis tank balance closing?" -> check-mass-balance ==
+CALIBRATION DRIFT SUSPECTED: mass balance Hydrolysis tank balance (South plant) has been out by +4.4% (tolerance ±2.0%) for 37 h. Most likely cause: Hydrolysis inlet flow (FI-101), reading about +4.5% against what the other members imply (confidence high, 100%). Each meter still passes its own checks; verify against a reference meter or a tank dip before trusting its totals.
+Each member against what the others imply over 12 h:
+- FI-101 Hydrolysis inlet flow (inflow): 1272 measured vs 1217 implied (+4.5%).
+- FI-102 Hydrolysis outlet flow (outflow): 1208 measured vs 1263 implied (-4.3%).
+- LT-101 Hydrolysis tank level (level): changed 2.1 %, flows imply 15.8 %.
+Likelihood that each member is the one drifting: FI-101 100%, LT-101 0%, FI-102 0%.
+Open Jira issue: OPS-5.
+Members: FI-101 (inflow), FI-102 (outflow), LT-101 (storage).
+
+== Rovo: "Write the December report" -> publish-monthly-report ==
+Demo Client — operations report December 2026: 10 sensors, 5 alerts.
+Time past critical: Digester 2 level 0.8 h.
+Mass balance Hydrolysis tank balance: out of tolerance for 26 h; Hydrolysis inlet flow (FI-101) suspected of calibration drift.
+Published to Confluence: Demo Client — operations report December 2026 ((would be created in space OPS)).
