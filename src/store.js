@@ -43,11 +43,12 @@ export function createStore(kv) {
     },
     /** Readings for [fromTs, toTs], oldest first. */
     async getReadings(sensorId, fromTs, toTs) {
+      const keys = [];
+      for (let t = startOfDay(fromTs); t <= toTs; t += 86400000) keys.push(`r:${sensorId}:${dayKey(t)}`);
+      // Read the days in parallel: a monthly report reads up to 31 per sensor and has to finish in time.
+      const days = await Promise.all(keys.map((k) => kv.get(k)));
       const out = [];
-      for (let t = startOfDay(fromTs); t <= toTs; t += 86400000) {
-        const rows = (await kv.get(`r:${sensorId}:${dayKey(t)}`)) ?? [];
-        for (const [ts, value] of rows) if (ts >= fromTs && ts <= toTs) out.push({ ts, value });
-      }
+      for (const rows of days) for (const [ts, value] of rows ?? []) if (ts >= fromTs && ts <= toTs) out.push({ ts, value });
       return out;
     },
     /** Delete whole days of readings, from the day of fromTs to the day of toTs. */

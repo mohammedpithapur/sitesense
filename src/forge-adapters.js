@@ -18,7 +18,7 @@ const adfDoc = (lines) => ({
 async function ok(res, what) {
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`${what} failed: ${res.status} ${text.slice(0, 300)}`);
+    throw Object.assign(new Error(`${what} failed: ${res.status} ${text.slice(0, 300)}`), { status: res.status });
   }
   return res.status === 204 ? null : res.json();
 }
@@ -87,13 +87,21 @@ export const confluenceClient = {
     });
     const spaces = await ok(sres, 'Find space');
     const space = spaces.results?.[0];
-    if (!space) throw new Error(`No Confluence space with key ${spaceKey}.`);
-    const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
+    if (!space) throw Object.assign(new Error(`No Confluence space with key ${spaceKey}.`), { code: 'NO_SPACE' });
+    const post = (t) => api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ spaceId: space.id, status: 'current', title, body: { representation: 'storage', value: storage } }),
+      body: JSON.stringify({ spaceId: space.id, status: 'current', title: t, body: { representation: 'storage', value: storage } }),
     });
-    const page = await ok(res, 'Create page');
+    let page;
+    try {
+      page = await ok(await post(title), 'Create page');
+    } catch (e) {
+      // Confluence needs unique titles in a space, so a second report for the same month gets a time stamp.
+      if (![400, 409].includes(e.status) || !/already exists/i.test(e.message)) throw e;
+      const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ');
+      page = await ok(await post(`${title} (${stamp} UTC)`), 'Create page');
+    }
     return { id: page.id, title: page.title, url: page._links?.base ? page._links.base + page._links.webui : page._links?.webui };
   },
 };

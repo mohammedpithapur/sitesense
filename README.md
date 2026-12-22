@@ -78,7 +78,7 @@ All logic lives in `src/core` and `src/service.js` as plain functions with injec
 
 ```
 npm install
-npm test             # 44 tests
+npm test             # 51 tests
 npm run demo:local   # prints evaluations, issues it would open, and agent answers
 ```
 

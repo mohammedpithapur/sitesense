@@ -19,12 +19,13 @@ function Dashboard() {
   const [msg, setMsg] = useState(null);
 
   const load = () => {
-    invoke('getBoard').then(setBoard);
-    invoke('getBalances').then((b) => setBalances(b ?? []));
+    const fail = (e) => setMsg({ type: 'error', text: `Couldn't load sensor data: ${String(e?.message ?? e)}` });
+    invoke('getBoard').then(setBoard).catch(fail);
+    invoke('getBalances').then((b) => setBalances(b ?? [])).catch(fail);
   };
   useEffect(() => {
     load();
-    invoke('getConfig').then((c) => { setCfg(c); setProjectKey(c.projectKey); });
+    invoke('getConfig').then((c) => { setCfg(c); setProjectKey(c.projectKey); }).catch(() => {});
   }, []);
 
   const save = async () => {
@@ -47,7 +48,7 @@ function Dashboard() {
     } else setMsg({ type: 'error', text: r?.error ?? 'Something went wrong.' });
   };
 
-  if (!board) return <Spinner />;
+  if (!board) return msg ? <SectionMessage appearance={msg.type}><Text>{msg.text}</Text></SectionMessage> : <Spinner />;
   const isDemo = board.length === DEMO_SENSORS.length && DEMO_SENSORS.every((s) => board.some((r) => r.id === s.id));
   const count = (s) => board.filter((r) => r.state === s).length;
   const head = { cells: ['Status', 'Sensor', 'Site', 'Value', 'Forecast', 'Mass balance', 'Jira'].map((c) => ({ key: c, content: c })) };

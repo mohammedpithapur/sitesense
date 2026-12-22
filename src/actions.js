@@ -116,9 +116,15 @@ export async function dataQuality(deps, payload = {}) {
 }
 
 export async function publishMonthlyReport(deps, payload = {}) {
-  const r = await svc.monthlyReport(deps, {
-    month: payload.month, client: payload.client || 'All sites', spaceKey: payload.spaceKey, site: payload.site,
-  });
+  let r;
+  try {
+    r = await svc.monthlyReport(deps, {
+      month: payload.month, client: payload.client || 'All sites', spaceKey: payload.spaceKey, site: payload.site,
+    });
+  } catch (e) {
+    if (e?.code === 'NO_SPACE') return `Not published: ${e.message} Ask the user for the key of a Confluence space they can edit.`;
+    throw e;
+  }
   const crit = r.stats.filter((s) => s.critHours > 0).map((s) => `${s.name} ${s.critHours.toFixed(1)} h`);
   const summary = [
     `${r.title}: ${r.stats.length} sensors, ${r.alerts.length} alerts.`,

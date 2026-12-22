@@ -7,6 +7,7 @@ import { evaluateBalance, balanceJiraDecision, balanceMembers, balanceOptions, b
 import { SENSORS as DEMO_SENSORS, BALANCES as DEMO_BALANCES, BALANCE_HISTORY_DAYS, generate as demoReadings } from './demo/scenario.js';
 
 const HOUR = 3600000;
+const MAX_TS = 8.64e15; // the largest time a JavaScript Date can hold
 const ID_RE = /^[A-Za-z0-9_.-]{1,64}$/;
 
 export class InputError extends Error {}
@@ -20,6 +21,7 @@ export async function ingest(payload, deps) {
   if (sensors.length > 200 || readings.length > 5000 || balances.length > 50) throw new InputError('Batch too large.');
 
   for (const s of sensors) {
+    if (!s || typeof s !== 'object') throw new InputError('Each sensor must be an object.');
     if (!ID_RE.test(s.id ?? '')) throw new InputError(`Bad sensor id: ${s.id}`);
     if (!s.name || !s.site) throw new InputError(`Sensor ${s.id} needs name and site.`);
     await deps.store.upsertSensor(pickSensor(s));
@@ -32,8 +34,9 @@ export async function ingest(payload, deps) {
   const bySensor = new Map();
   let rejected = 0;
   for (const r of readings) {
+    if (!r || typeof r !== 'object') { rejected++; continue; }
     const ts = typeof r.ts === 'string' ? Date.parse(r.ts) : r.ts;
-    if (!ID_RE.test(r.sensorId ?? '') || !Number.isFinite(ts) || !Number.isFinite(r.value)) { rejected++; continue; }
+    if (!ID_RE.test(r.sensorId ?? '') || !(Math.abs(ts) <= MAX_TS) || !Number.isFinite(r.value)) { rejected++; continue; }
     if (!bySensor.has(r.sensorId)) bySensor.set(r.sensorId, []);
     bySensor.get(r.sensorId).push({ ts, value: r.value });
   }
@@ -98,6 +101,17 @@ function pickSensor(s) {
   };
 }
 
+/** Comment on an issue. Returns false if it no longer exists, so one deleted issue can't stop every check. */
+async function commentIfExists(deps, issueKey, lines) {
+  try {
+    await deps.jira.addComment(issueKey, lines);
+    return true;
+  } catch (e) {
+    if (e?.status === 404) return false;
+    throw e;
+  }
+}
+
 /** Evaluate every sensor and sync Jira. Called by the scheduled trigger. */
 export async function evaluateAll(deps) {
   const now = deps.now();
@@ -109,8 +123,12 @@ export async function evaluateAll(deps) {
     const res = evaluateSensor(sensor, readings, prev, now);
     const decision = jiraDecision(res, prev?.issueKey ?? null);
     let issueKey = prev?.issueKey ?? null;
+    let action = decision.action;
+    if (action === 'comment' && !(await commentIfExists(deps, issueKey, [`State changed from ${res.prevState} to ${res.state}.`, res.message]))) {
+      action = 'create';
+    }
 
-    if (decision.action === 'create') {
+    if (action === 'create') {
       issueKey = await deps.jira.createIssue({
         projectKey: deps.config.projectKey,
         issueType: deps.config.issueType ?? 'Task',
@@ -119,10 +137,8 @@ export async function evaluateAll(deps) {
         priority: priorityFor(res.state, decision.forecast),
         labels: ['sitesense', `sitesense-${decision.forecast ? 'forecast' : res.state.replace('_', '-')}`, `sensor-${sensor.id}`],
       });
-    } else if (decision.action === 'comment') {
-      await deps.jira.addComment(issueKey, [`State changed from ${res.prevState} to ${res.state}.`, res.message]);
-    } else if (decision.action === 'resolve-comment') {
-      await deps.jira.addComment(issueKey, [`Back to normal. ${res.message}`, 'SiteSense will open a new issue if this sensor alarms again.']);
+    } else if (action === 'resolve-comment') {
+      await commentIfExists(deps, issueKey, [`Back to normal. ${res.message}`, 'SiteSense will open a new issue if this sensor alarms again.']);
       issueKey = null;
     }
 
@@ -136,7 +152,7 @@ export async function evaluateAll(deps) {
       message: res.message,
       evaluatedAt: now,
     });
-    results.push({ ...res, issueKey, action: decision.action });
+    results.push({ ...res, issueKey, action });
   }
   results.push(...(await evaluateBalances(deps, sensors, results, now)));
   return results;
@@ -161,7 +177,12 @@ async function evaluateBalances(deps, sensors, sensorResults, now) {
     const decision = balanceJiraDecision(res, prev);
     let issueKey = prev?.issueKey ?? null;
     const suspect = res.suspect ? byId[res.suspect.sensorId] : null;
-    if (decision.action === 'create') {
+    let action = decision.action;
+    if (action === 'comment' && !(await commentIfExists(deps, issueKey, ['Mass-balance update.', res.message]))) {
+      if (res.status === BALANCE_STATUS.DRIFT) action = 'create';
+      else issueKey = null;
+    }
+    if (action === 'create') {
       issueKey = await deps.jira.createIssue({
         projectKey: deps.config.projectKey,
         issueType: deps.config.issueType ?? 'Task',
@@ -170,10 +191,8 @@ async function evaluateBalances(deps, sensors, sensorResults, now) {
         priority: 'Medium',
         labels: ['sitesense', 'sitesense-calibration-drift', `balance-${group.id}`, ...(suspect ? [`sensor-${suspect.id}`] : [])],
       });
-    } else if (decision.action === 'comment') {
-      await deps.jira.addComment(issueKey, ['Mass-balance update.', res.message]);
-    } else if (decision.action === 'resolve-comment') {
-      await deps.jira.addComment(issueKey, [`Balance closes again. ${res.message}`, 'SiteSense will open a new issue if the balance drifts again.']);
+    } else if (action === 'resolve-comment') {
+      await commentIfExists(deps, issueKey, [`Balance closes again. ${res.message}`, 'SiteSense will open a new issue if the balance drifts again.']);
       issueKey = null;
     }
     const changed = res.status !== (prev?.status ?? BALANCE_STATUS.OK);
@@ -186,7 +205,7 @@ async function evaluateBalances(deps, sensors, sensorResults, now) {
     });
     out.push({
       kind: 'balance', balanceId: group.id, sensorId: res.suspect?.sensorId ?? null, state: res.status,
-      changed, message: res.message, suspect: res.suspect, issueKey, action: decision.action,
+      changed, message: res.message, suspect: res.suspect, issueKey, action,
     });
   }
   return out;
