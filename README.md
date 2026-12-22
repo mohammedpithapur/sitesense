@@ -29,7 +29,7 @@ Plants already have sensors and alarm thresholds. Two things still go wrong:
   - publish the monthly report to Confluence
   - explain an alert issue
   - check a mass balance
-- **Rovo MCP module** exposing the four read-only tools to MCP clients.
+- **Rovo MCP module** exposing five read-only tools to MCP clients.
 
 ## How SiteSense meets the two-part rule
 
@@ -61,7 +61,7 @@ All logic lives in `src/core` and `src/service.js` as plain functions with injec
 
 | Path | What it is |
 |---|---|
-| `manifest.yml` | Forge modules: webtrigger, scheduledTrigger, issue panel, project page, rovo:agent, rovo:mcp, 6 actions |
+| `manifest.yml` | Forge modules: webtrigger, scheduledTrigger, issue panel, project page, rovo:agent, rovo:mcp, 7 actions |
 | `src/core/quality.js` | stale, flatline, out-of-range and spike checks (robust median/MAD) |
 | `src/core/alerts.js` | state machine with deadband, Jira decision rules, messages |
 | `src/core/forecast.js` | trend and time-to-threshold |
@@ -70,7 +70,7 @@ All logic lives in `src/core` and `src/service.js` as plain functions with injec
 | `src/actions.js` | Rovo/MCP tool implementations (plain-text answers) |
 | `src/index.js` | Forge handlers and UI resolvers |
 | `src/frontend/*.jsx` | UI Kit issue panel and project page |
-| `scripts/scenario.mjs` | synthetic 7-sensor plant (no real site data) |
+| `scripts/scenario.mjs` | synthetic 10-sensor plant (no real site data) |
 | `scripts/simulate.mjs` | pushes the scenario to your deployed web trigger |
 | `scripts/local-demo.mjs` | runs the whole pipeline locally with fake Jira/Confluence |
 
@@ -78,7 +78,7 @@ All logic lives in `src/core` and `src/service.js` as plain functions with injec
 
 ```
 npm install
-npm test             # 26 tests
+npm test             # 44 tests
 npm run demo:local   # prints evaluations, issues it would open, and agent answers
 ```
 
@@ -107,9 +107,11 @@ Sample output is in `docs/local-demo-output.txt`.
    SITESENSE_URL=<webtrigger url> SITESENSE_INGEST_TOKEN=<token> npm run simulate
    ```
    Add `-- --live` to keep streaming a reading every 10 seconds while you record.
+
+   Demo readings go stale after 30 minutes. Press **Reload demo plant** for fresh ones.
 6. Open Rovo chat, pick **Plant Ops Analyst**, and try the conversation starters.
 
-Run `forge lint` before deploying. This repo was checked offline with Forge's own manifest validator, which passed. Full `forge lint` needs a logged-in CLI.
+Run `forge lint` before deploying (it needs a logged-in CLI). It currently reports no errors and one warning: `app.rovo` becomes a required manifest field on 5 January 2027.
 
 ## Sending real data
 
@@ -144,7 +146,8 @@ To turn on the mass-balance check, declare which meters belong together, once, i
 - The forecast is a straight-line trend. It is deliberately simple and explainable, and it says so when the fit is noisy.
 - The mass-balance check needs the meters in a group to share one time base and the tank's volume per level unit. It won't flag a drift smaller than its tolerance (±2% by default), and it can be fooled by unmetered streams, foam or density changes that the benchmark doesn't model.
 - The spike check can briefly flag the first reading of a genuine step change (a pump starting). It clears within minutes; see the benchmark notes.
-- Not yet tested on a live Atlassian site: the Forge deploy, UI rendering, Rovo agent behaviour and the Confluence page creation. These need the entrant's own developer site.
+- Tested on a live Atlassian site (22 December 2026): the production deploy, installation into Jira and Confluence, the project page, loading the demo plant, opening its five Jira issues, and the five-minute scheduled check.
+- Not yet confirmed on a live site: the issue panel, the **Reload demo plant** button, Rovo agent answers, the MCP module, the ingest web trigger and Confluence page creation. Apart from the panel's display and the MCP connection, their logic is covered by the unit tests or the local demo, which use stand-ins for Jira and Confluence.
 
 ## License
 
