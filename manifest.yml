@@ -27,7 +27,8 @@ modules:
   rovo:agent:
     - key: plant-ops-analyst
       name: Plant Ops Analyst
-      description: Watches plant sensors, explains alarms, forecasts levels and writes the monthly operations report.
+      description: Watches plant sensors, explains alarms, forecasts levels and writes
+        the monthly operations report.
       prompt: |
         You are Plant Ops Analyst, an assistant for operations teams at industrial sites such as
         food-waste digesters, biogas plants and water treatment works. You work from live sensor data
@@ -75,18 +76,22 @@ modules:
       name: Get sensor status
       function: sensorStatus
       actionVerb: GET
-      description: Current value, alarm state, data-quality verdict and open Jira issue for one sensor (by id, name or site), or for all sensors when no sensor is given.
+      description: Current value, alarm state, data-quality verdict and open Jira
+        issue for one sensor (by id, name or site), or for all sensors when no
+        sensor is given.
       inputs:
         sensor:
           title: Sensor
           type: string
           required: false
-          description: Sensor id, name or site, for example "digester 2" or "DG-02". Leave empty for all sensors.
+          description: Sensor id, name or site, for example "digester 2" or "DG-02". Leave
+            empty for all sensors.
     - key: list-active-alerts
       name: List active alerts
       function: activeAlerts
       actionVerb: GET
-      description: Lists every sensor that is critical, in warning, has a sensor fault, or is forecast to cross a limit soon.
+      description: Lists every sensor that is critical, in warning, has a sensor
+        fault, or is forecast to cross a limit soon.
       inputs:
         site:
           title: Site
@@ -97,7 +102,8 @@ modules:
       name: Forecast sensor
       function: forecast
       actionVerb: GET
-      description: Projects a sensor's value forward from its recent trend and says when it will cross its warning and critical limits.
+      description: Projects a sensor's value forward from its recent trend and says
+        when it will cross its warning and critical limits.
       inputs:
         sensor:
           title: Sensor
@@ -113,7 +119,8 @@ modules:
       name: Check data quality
       function: dataQuality
       actionVerb: GET
-      description: Scores every sensor for clean readings and coverage over recent days and flags sensors that are stale, stuck, out of range or spiking.
+      description: Scores every sensor for clean readings and coverage over recent
+        days and flags sensors that are stale, stuck, out of range or spiking.
       inputs:
         days:
           title: Days
@@ -124,7 +131,8 @@ modules:
       name: Publish monthly report
       function: monthlyReport
       actionVerb: CREATE
-      description: Builds the monthly operations report (sensor statistics, time past limits, data quality, alerts) and publishes it as a Confluence page.
+      description: Builds the monthly operations report (sensor statistics, time past
+        limits, data quality, alerts) and publishes it as a Confluence page.
       inputs:
         month:
           title: Month
@@ -150,7 +158,8 @@ modules:
       name: Explain alert issue
       function: explainIssue
       actionVerb: GET
-      description: Explains a SiteSense Jira issue - which sensor it is about, what the data shows now, and where it is heading.
+      description: Explains a SiteSense Jira issue - which sensor it is about, what
+        the data shows now, and where it is heading.
       inputs:
         issueKey:
           title: Issue key
@@ -161,13 +170,17 @@ modules:
       name: Check mass balance
       function: massBalance
       actionVerb: GET
-      description: Checks flow meters against each other with a tank mass balance (inflow minus outflow equals change in stored volume) and names the meter most likely drifting out of calibration, with a confidence. Catches slow drift that single-sensor checks miss.
+      description: Checks flow meters against each other with a tank mass balance
+        (inflow minus outflow equals change in stored volume) and names the
+        meter most likely drifting out of calibration, with a confidence.
+        Catches slow drift that single-sensor checks miss.
       inputs:
         balance:
           title: Balance or sensor
           type: string
           required: false
-          description: Balance id or name, or a member sensor id such as FI-101. Leave empty for all balances.
+          description: Balance id or name, or a member sensor id such as FI-101. Leave
+            empty for all balances.
   function:
     - key: ingest
       handler: index.ingestTrigger
@@ -206,4 +219,4 @@ permissions:
 app:
   runtime:
     name: nodejs22.x
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/265b4568-392a-4b4c-b18b-30195ee1df5f
