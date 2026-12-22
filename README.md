@@ -146,8 +146,8 @@ To turn on the mass-balance check, declare which meters belong together, once, i
 - The forecast is a straight-line trend. It is deliberately simple and explainable, and it says so when the fit is noisy.
 - The mass-balance check needs the meters in a group to share one time base and the tank's volume per level unit. It won't flag a drift smaller than its tolerance (±2% by default), and it can be fooled by unmetered streams, foam or density changes that the benchmark doesn't model.
 - The spike check can briefly flag the first reading of a genuine step change (a pump starting). It clears within minutes; see the benchmark notes.
-- Tested on a live Atlassian site (22 December 2026): the production deploy, installation into Jira and Confluence, the project page, loading the demo plant, opening its five Jira issues, and the five-minute scheduled check.
-- Not yet confirmed on a live site: the issue panel, the **Reload demo plant** button, Rovo agent answers, the MCP module, the ingest web trigger and Confluence page creation. Apart from the panel's display and the MCP connection, their logic is covered by the unit tests or the local demo, which use stand-ins for Jira and Confluence.
+- Tested on a live Atlassian site (22 December 2026): the production deploy, installation into Jira and Confluence, the project page, loading the demo plant, opening its five Jira issues, the five-minute scheduled check, and the Plant Ops Analyst Rovo agent answering "What needs attention right now?" and "Is the hydrolysis tank balance closing?" from live SiteSense data.
+- Not yet confirmed on a live site: the issue panel, the **Reload demo plant** button, the MCP module, the ingest web trigger and Confluence page creation. Apart from the panel's display and the MCP connection, their logic is covered by the unit tests or the local demo, which use stand-ins for Jira and Confluence.
 
 ## License
 
