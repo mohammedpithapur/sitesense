@@ -1,9 +1,12 @@
 // Forge entry points: web trigger, scheduled trigger, Rovo actions and UI resolvers.
-import Resolver from '@forge/resolver';
+import ResolverModule from '@forge/resolver';
 import api, { route } from '@forge/api';
 import { forgeDeps, forgeKv } from './forge-adapters.js';
 import * as svc from './service.js';
 import * as act from './actions.js';
+
+// @forge/resolver is CommonJS and this package is ESM, so the class can arrive as `.default`.
+const Resolver = ResolverModule.default ?? ResolverModule;
 
 // ---------- Web trigger: POST sensor readings ----------
 function safeEqual(a, b) {
